@@ -1,0 +1,20 @@
+ # Define column headers and their corresponding keys
+    headers = [
+        ("ID", "request_id"),
+        ("Organization", "org_name"),
+        ("Status", "status"),
+        ("Received", "request_received_date"),
+        ("PGSA Start", "pgsa_agreement_date"),
+        ("PGSA Expiry", "pgsa_expiry_date"),
+        ("Org Contact", "org_contact_name"),
+        ("Org Email", "org_contact_email"),
+        ("Contract Value", "contract_value"),
+        ("Data Details", "data_required_details"),
+        ("Format", "data_delivery_format"),
+        ("SWD File", "swd_file_name"),
+        ("MDC Contact", "mdc_department_contact_name"),
+        ("MDC Email", "mdc_department_contact_email"),
+        
+        ("GIS Email", "mdc_gis_contact_email"),
+        ("Updated", "last_updated_date")
+    ]

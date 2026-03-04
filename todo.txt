@@ -1,0 +1,6 @@
+[x] Fix update crash
+[] Check handling of update for each field
+[x] Delete record by entering ID with warning showing the record about to be deleted Y/N and a warning that it cannot be recovered
+[] Task 3 and Unit Tests
+[] Rename search/filter records
+[] In search allow filter list by user
