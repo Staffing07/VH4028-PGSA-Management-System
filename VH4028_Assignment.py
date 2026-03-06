@@ -2,6 +2,14 @@ import json
 from datetime import datetime
 import os
 
+# 1. CONSTANTS
+# 2. UTILITY FUNCTIONS (format_date_uk, etc.)
+# 3. VALIDATION FUNCTIONS (validate_organisation_name, etc.)
+# 4. INPUT HELPER FUNCTIONS (get_organisation_name, etc.)
+# 5. CRUD OPERATIONS ← PUT update_record_field_simple HERE
+# 6. BUSINESS LOGIC (status transitions, etc.)
+# 7. MAIN MENU FUNCTIONS
+
 # =============================================================================
 # CONSTANTS AND CONFIGURATION
 # =============================================================================
@@ -31,7 +39,7 @@ def validate_swd_operations(record_status, operation):
         print(f"Current status: {record_status}")
         print("SWD file operations are only permitted when status is 'In Progress'.")
         print("\nWorkflow reminder:")
-        print("• Pre-Agreement → In Progress → Live → Ended")
+        print("• Pre-Agreement - In Progress - Live - Ended")
         print("• SWD files can only be managed during 'In Progress' status")
         return False
     return True
@@ -104,8 +112,8 @@ def select_data_delivery_formats(current_formats=""):
         else:
             print("Invalid choice. Please enter a number between 1-5.")
     
-def format_organization_name(name):
-    """Format organization name to proper title case"""
+def format_organisation_name(name):
+    """Format organisation name to proper title case"""
     return name.strip().title()
 
 def get_past_date_input(prompt, allow_today_default=False):
@@ -174,8 +182,111 @@ def find_record_by_id(records, record_id):
     return None
 
 # =============================================================================
-# BUSINESS LOGIC / VALIDATION (Workflow rules and data validation)
+# VALIDATION
 # =============================================================================
+
+def validate_organisation_name(name):
+    """Validate organisation name field"""
+    errors = []
+    
+    if not name or not name.strip():
+        errors.append("Organisation name is required")
+        return errors, None
+    
+    name = name.strip()
+    
+    if len(name) > 50:
+        errors.append("Organisation name cannot exceed 50 characters")
+    
+    return errors, format_organisation_name(name) if not errors else name
+
+def validate_contact_name(name):
+    """Validate contact person name"""
+    errors = []
+    
+    if not name or not name.strip():
+        errors.append("Contact name is required")
+        return errors, None
+    
+    name = name.strip()
+    
+    if len(name) > 50:
+        errors.append("Contact name cannot exceed 50 characters")
+    
+    return errors, name.title()
+
+def validate_email(email):
+    """Validate email address - simple check"""
+    errors = []
+    
+    if not email or not email.strip():
+        errors.append("Email address is required")
+        return errors, None
+    
+    email = email.strip().lower()
+    
+    if len(email) > 50:
+        errors.append("Email address cannot exceed 50 characters")
+    
+    # Simple email validation - must contain @ and .
+    if '@' not in email or '.' not in email:
+        errors.append("Invalid email format - must contain @ and .")
+    
+    return errors, email
+
+def validate_data_details(details):
+    """Validate data required details"""
+    errors = []
+    
+    if not details or not details.strip():
+        errors.append("Data required details are required")
+        return errors, None
+    
+    details = details.strip()
+    
+    if len(details) > 250:
+        errors.append("Data required details cannot exceed 250 characters")
+    
+    return errors, details
+
+def validate_mdc_department_contact(name):
+    """Validate MDC department contact name"""
+    errors = []
+    
+    if not name or not name.strip():
+        errors.append("MDC Department Contact Name is required")
+        return errors, None
+    
+    name = name.strip()
+    
+    if len(name) > 50:
+        errors.append("MDC Department Contact Name cannot exceed 50 characters")
+    
+    return errors, name.title()
+
+def validate_mdc_email(email):
+    """Validate MDC contact email"""
+    errors = []
+    
+    if not email or not email.strip():
+        errors.append("MDC contact email is required")
+        return errors, None
+    
+    email = email.strip().lower()
+    
+    if len(email) > 50:
+        errors.append("MDC contact email cannot exceed 50 characters")
+    
+    # Simple email validation - must contain @ and .
+    if '@' not in email or '.' not in email:
+        errors.append("Invalid MDC email format - must contain @ and .")
+    
+    return errors, email
+
+# =============================================================================
+# LOGIC/CONDITIONALS
+# =============================================================================
+
 
 def validate_status_transition(from_status, to_status):
     """Validate if status transition is allowed"""
@@ -205,7 +316,7 @@ def validate_record_data(record):
         errors.append("Request ID is required")
     
     if not record.get('org_name', '').strip():
-        errors.append("Organization name is required")
+        errors.append("Organisation name is required")
     
     if record.get('status') not in VALID_STATUSES:
         errors.append(f"Invalid status: {record.get('status')}")
@@ -223,45 +334,33 @@ def validate_record_data(record):
     return errors
 
 def get_status_menu_options(status, admin_mode=False):
-    """Return menu options based on record status"""
-    if not admin_mode:
-        return {
-            'view': "View Record Details",
-            'return': "Return to Main Menu"
-        }
-    
-    # Admin menu options based on status
+    """Get menu options based on record status"""
     if status == "Pre-Agreement":
         return {
             '1': "Approve PGSA",
-            '2': "Update Record",
+            '2': "Update Record information",
+            '3': "Refuse PGSA Request",
+            '4': "Cancel PGSA Request",
             'q': "Return to Main Menu"
         }
     elif status == "In Progress":
         return {
             '1': "Issue Mapping Data",
-            '2': "Update Record", 
-            '3': "Mark as Live",
+            '2': "Update Record information",
+            '3': "Cancel PGSA Agreement",
             'q': "Return to Main Menu"
         }
     elif status == "Live":
         return {
             '1': "End PGSA Agreement",
-            '2': "Update Record",
-            '3': "Cancel Agreement", 
+            '2': "Update Record information",
             'q': "Return to Main Menu"
         }
     elif status in ["Ended", "Refused", "Cancelled"]:
+        print("Record is read-only in this status.")
         return {
-            '1': "View Details Only",
             'q': "Return to Main Menu"
         }
-    
-    # Default fallback
-    return {
-        '1': "Update Record",
-        'q': "Return to Main Menu"
-    }
 
 def display_status_menu(status, admin_mode=False):
     """Display menu options for a specific status"""
@@ -276,54 +375,48 @@ def display_status_menu(status, admin_mode=False):
     return options
 
 def get_next_pgsa_reference(records):
-    """Generate the next available PGSA reference number"""
+    """Get the next available PGSA reference number"""
     existing_refs = []
     
+    # Collect all existing PGSA reference numbers so we can find the next unused one
     for record in records:
         pgsa_ref = record.get('pgsa_ref', '')
-        if pgsa_ref.startswith('MDC') and len(pgsa_ref) == 10:
-            try:
-                number = int(pgsa_ref[3:])  # Extract number after 'MDC'
-                existing_refs.append(number)
-            except ValueError:
-                continue
+        if pgsa_ref and pgsa_ref.startswith('MDC'):
+            # Extract the numeric part
+            numeric_part = pgsa_ref[3:]  # Remove 'MDC' prefix
+            if numeric_part.isdigit():
+                existing_refs.append(int(numeric_part))
     
-    if existing_refs:
-        next_number = max(existing_refs) + 1
-    else:
+    # Find the next number not already used
+    if not existing_refs:
         next_number = 1
+    else:
+        next_number = max(existing_refs) + 1
     
-    return f"MDC{next_number:06d}"  # Format as MDC000001, MDC000002, etc.
+    # Format as MDC followed by 6 digits
+    return f"MDC{str(next_number).zfill(6)}"
 
 def approve_pgsa_agreement(record, records):
-    """Handle Pre-Agreement → In Progress transition"""
-    print("\n=== Approve PGSA Agreement ===")
+    """Handle Pre-Agreement to In Progress transition"""
+    print(f"\n=== Approve PGSA Request ===")
+    print(f"Organisation: {record.get('org_name', '')}")
     
     # Get PGSA Reference
-    pgsa_ref = input("Enter PGSA Reference (or press Enter for auto-assign): ").strip()
+    pgsa_ref = input("Enter PGSA Reference (or press Enter to auto-assign): ").strip()
     
     if not pgsa_ref:
+        # Auto-assign next available reference
         pgsa_ref = get_next_pgsa_reference(records)
         print(f"Auto-assigned PGSA Reference: {pgsa_ref}")
     else:
-        # Validate format
-        if not (pgsa_ref.startswith('MDC') and len(pgsa_ref) == 10 and pgsa_ref[3:].isdigit()):
-            print("Invalid format. PGSA Reference must be MDC000000 format.")
+        # Validate manual entry format - MDC followed by 6 digits = 9 characters total
+        if not (pgsa_ref.startswith('MDC') and len(pgsa_ref) == 9 and pgsa_ref[3:].isdigit()):
+            print("Invalid format. PGSA Reference must be in MDC000000 format.")
             return False
+        print(f"PGSA Reference set to: {pgsa_ref}")
     
     # Get agreement date
-    agreement_date = input("Enter Agreement Date (DD/MM/YYYY) or press Enter for today: ").strip()
-    
-    if not agreement_date:
-        agreement_date = datetime.now().strftime('%Y-%m-%d')
-        print(f"Using today's date: {datetime.now().strftime('%d/%m/%Y')}")
-    else:
-        try:
-            date_obj = datetime.strptime(agreement_date, '%d/%m/%Y')
-            agreement_date = date_obj.strftime('%Y-%m-%d')
-        except ValueError:
-            print("Invalid date format. Please use DD/MM/YYYY.")
-            return False
+    agreement_date = get_past_date_input("Enter Agreement Date (DD/MM/YYYY)", allow_today_default=True)
     
     # Assign GIS Officer
     gis_officers = {
@@ -332,7 +425,7 @@ def approve_pgsa_agreement(record, records):
         '3': ('David Stafford', 'dstafford@mansfield.gov.uk')
     }
     
-    print("\nSelect GIS Officer:")
+    print("\nAssign GIS Officer:")
     for key, (name, email) in gis_officers.items():
         print(f"{key}. {name}")
     
@@ -346,13 +439,14 @@ def approve_pgsa_agreement(record, records):
     # Update record
     record['pgsa_ref'] = pgsa_ref
     record['status'] = 'In Progress'
-    record['agreement_date'] = agreement_date  # You might want to add this field
+    record['agreement_date'] = agreement_date
     record['mdc_gis_contact_name'] = gis_name
     record['mdc_gis_contact_email'] = gis_email
     record['last_updated_date'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     
-    print(f"\n✓ PGSA Agreement Approved!")
+    print(f"\nPGSA Agreement Approved!")
     print(f"  PGSA Reference: {pgsa_ref}")
+    print(f"  Agreement Date: {format_date_uk(agreement_date)}")
     print(f"  Status: In Progress")
     print(f"  GIS Officer: {gis_name}")
     
@@ -361,9 +455,9 @@ def approve_pgsa_agreement(record, records):
 def get_updatable_fields_for_status(status):
     """Return list of fields that can be updated for each status"""
     base_fields = [
-        ('org_name', 'Organization Name'),
-        ('org_contact_name', 'Organization Contact Name'),
-        ('org_contact_email', 'Organization Contact Email'),
+        ('org_name', 'Organisation Name'),
+        ('org_contact_name', 'Organisation Contact Name'),
+        ('org_contact_email', 'Organisation Contact Email'),
         ('contract_value', 'Contract Value'),
         ('data_required_details', 'Data Required Details'),
         ('data_delivery_format', 'Data Delivery Format'),
@@ -426,47 +520,123 @@ def update_record_for_status(record, status):
                 # Use existing update logic for specific fields
                 current_value = record.get(field_key, '')
                 print(f"Current {field_name}: {current_value}")
+
+
                 
-                if field_key == 'swd_issue_date':
-                    # Special handling for SWD Issue Date
-                    while True:
-                        new_date = input("Enter SWD Issue Date (DD/MM/YYYY) or leave blank to clear: ").strip()
-                        if not new_date:
-                            record[field_key] = ''
-                            record['mapping_data_issued'] = False
-                            print("SWD Issue Date cleared.")
-                            break
-                        try:
-                            date_obj = datetime.strptime(new_date, '%d/%m/%Y')
-                            record[field_key] = date_obj.strftime('%Y-%m-%d')
-                            record['mapping_data_issued'] = True
-                            print(f"SWD Issue Date updated to {new_date}")
-                            break
-                        except ValueError:
-                            print("Invalid date format. Please use DD/MM/YYYY.")
-                elif field_key == 'contract_value':
-                    # Special handling for contract value
-                    while True:
-                        try:
-                            new_value = input(f"Enter new {field_name}: ").strip()
-                            if new_value:
-                                record[field_key] = str(float(new_value.replace('£', '').replace(',', '')))
-                                print(f"{field_name} updated.")
-                            break
-                        except ValueError:
-                            print("Invalid contract value. Please enter a number.")
+        if field_key == 'org_name':
+            while True:
+                new_value = input(f"Enter new Organisation Name: ").strip()
+                errors, validated_value = validate_organisation_name(new_value)
+                if not errors:
+                    record[field_key] = validated_value
+                    print(f"Organisation Name updated.")
+                    break
                 else:
-                    # Standard text field update
-                    new_value = input(f"Enter new {field_name}: ").strip()
-                    record[field_key] = new_value
-                    print(f"{field_name} updated.")
-                
-                record['last_updated_date'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-                
-                # Ask if user wants to make another update
-                another = input("Make another update? (y/n): ").strip().lower()
-                if another != 'y':
-                    return True
+                    print(f"Error: {errors[0]}")
+    
+        elif field_key == 'org_contact_name':
+            while True:
+                new_value = input(f"Enter new Organisation Contact Name: ").strip()
+                errors, validated_value = validate_contact_name(new_value)
+                if not errors:
+                    record[field_key] = validated_value
+                    print(f"Organisation Contact Name updated.")
+                    break
+                else:
+                    print(f"Error: {errors[0]}")
+        
+        elif field_key == 'org_contact_email':
+            while True:
+                new_value = input(f"Enter new Organisation Contact Email: ").strip()
+                errors, validated_value = validate_email(new_value)
+                if not errors:
+                    record[field_key] = validated_value
+                    print(f"Organisation Contact Email updated.")
+                    break
+                else:
+                    print(f"Error: {errors[0]}")
+        
+        elif field_key == 'contract_value':
+            while True:
+                try:
+                    new_value = input("Enter new Contract Value (£): ").strip()
+                    record[field_key] = str(float(new_value.replace('£', '').replace(',', '')))
+                    print(f"Contract Value updated.")
+                    break
+                except ValueError:
+                    print("Error: Invalid contract value. Please enter a number.")
+        
+        elif field_key == 'data_required_details':
+            while True:
+                new_value = input(f"Enter new Data Required Details: ").strip()
+                errors, validated_value = validate_data_details(new_value)
+                if not errors:
+                    record[field_key] = validated_value
+                    print(f"Data Required Details updated.")
+                    break
+                else:
+                    print(f"Error: {errors[0]}")
+        
+        elif field_key == 'data_delivery_format':
+            # Use the same toggle function as add_new_record
+            current_formats = record.get('data_delivery_format', '')
+            new_formats = select_data_delivery_formats(current_formats)
+            record[field_key] = new_formats
+            print(f"Data Delivery Format updated to: {new_formats}")
+        
+        elif field_key == 'mdc_department_contact_name':
+            while True:
+                new_value = input(f"Enter new MDC Department Contact Name: ").strip()
+                errors, validated_value = validate_mdc_department_contact(new_value)
+                if not errors:
+                    record[field_key] = validated_value
+                    print(f"MDC Department Contact Name updated.")
+                    break
+                else:
+                    print(f"Error: {errors[0]}")
+        
+        elif field_key == 'mdc_department_contact_email':
+            while True:
+                new_value = input(f"Enter new MDC Department Contact Email: ").strip()
+                errors, validated_value = validate_mdc_email(new_value)
+                if not errors:
+                    record[field_key] = validated_value
+                    print(f"MDC Department Contact Email updated.")
+                    break
+                else:
+                    print(f"Error: {errors[0]}")
+        
+        elif field_key == 'notes':
+            # Notes are optional so no validation needed
+            new_value = input("Enter new Notes (optional): ").strip()
+            record[field_key] = new_value
+            print(f"Notes updated.")
+        
+        elif field_key == 'swd_file_name':
+            new_value = input("Enter new SWD File Name: ").strip()
+            record[field_key] = new_value
+            print(f"SWD File Name updated.")
+        
+        elif field_key == 'swd_issue_date':
+            while True:
+                new_date = input("Enter SWD Issue Date (DD/MM/YYYY) or leave blank to clear: ").strip()
+                if not new_date:
+                    record[field_key] = ''
+                    record['mapping_data_issued'] = False
+                    print("SWD Issue Date cleared.")
+                    break
+                try:
+                    date_obj = datetime.strptime(new_date, '%d/%m/%Y')
+                    record[field_key] = date_obj.strftime('%Y-%m-%d')
+                    record['mapping_data_issued'] = True
+                    print(f"SWD Issue Date updated to {new_date}")
+                    break
+                except ValueError:
+                    print("Error: Invalid date format. Please use DD/MM/YYYY.")
+        
+            # Update last modified timestamp
+            record['last_updated_date'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+            return True
                     
         else:
             print("Invalid choice. Please enter a number.")
@@ -495,7 +665,7 @@ def issue_mapping_data(record):
     record['status'] = 'Live'
     record['last_updated_date'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     
-    print(f"\n✓ Mapping Data Issued Successfully!")
+    print(f"\nMapping Data Issued Successfully!")
     print(f"  SWD File: {new_filename}")
     print(f"  Issue Date: {format_date_uk(issue_date)}")
     print(f"  Status: Live")
@@ -520,7 +690,7 @@ def display_records_table(records):
     # Table headers and column widths
     headers = [
         ("ID", "request_id", 3),
-        ("Organization", "org_name", 30),
+        ("Organisation", "org_name", 30),
         ("Status", "status", 15),
         ("Received", "request_received_date", 12),
         ("PGSA Ref", "pgsa_ref", 12),
@@ -573,12 +743,12 @@ def display_single_record(record):
     """Display a single record with all details"""
     fields_to_show = [
         ("Request ID", "request_id"),
-        ("Organization Name", "org_name"),
+        ("Organisation Name", "org_name"),
         ("Status", "status"),
         ("Request Received Date", "request_received_date"),
         ("PGSA Reference", "pgsa_ref"),
-        ("Organization Contact Name", "org_contact_name"),
-        ("Organization Contact Email", "org_contact_email"),
+        ("Organisation Contact Name", "org_contact_name"),
+        ("Organisation Contact Email", "org_contact_email"),
         ("Contract Value", "contract_value"),
         ("Data Required Details", "data_required_details"),
         ("Data Delivery Format", "data_delivery_format"),
@@ -619,9 +789,9 @@ def display_single_record(record):
 # SEARCH FUNCTIONS (All search and filtering operations)
 # =============================================================================
 
-def search_records_by_organization(records):
-    """Search records by organization name"""
-    search_term = input("Enter organization name to search for: ").strip()
+def search_records_by_organisation(records):
+    """Search records by Organisation name"""
+    search_term = input("Enter Organisation name to search for: ").strip()
     if not search_term:
         return []
     
@@ -695,78 +865,116 @@ def search_records_by_date_range(records):
     
     return results
 
-
 # =============================================================================
 # CRUD OPERATIONS (Create, Read, Update, Delete functions)
 # =============================================================================
 
+# Create
+
 def add_new_record(records):
-    """Add a new PGSA record"""
+    """Add a new PGSA record with simple validation"""
     print("\n=== Add New PGSA Request ===")
     
-    new_record = {}
+    new_record = {}  
     
-    # Basic information
-    new_record['org_name'] = format_organization_name(input("Enter Organization Name: "))
-    new_record['org_contact_name'] = input("Enter Organization Contact Name: ").strip()
-    new_record['org_contact_email'] = input("Enter Organization Contact Email: ").strip()
+    # organisation name with validation loop
+    while True:
+        org_name = input("Enter organisation Name: ").strip()
+        errors, validated_name = validate_organisation_name(org_name)
+        if not errors:
+            new_record['org_name'] = validated_name
+            break
+        else:
+            print(f"Error: {errors[0]}")
     
-    # Request details
+    # Contact name with validation loop
+    while True:
+        contact_name = input("Enter organisation Contact Name: ").strip()
+        errors, validated_name = validate_contact_name(contact_name)
+        if not errors:
+            new_record['org_contact_name'] = validated_name
+            break
+        else:
+            print(f"Error: {errors[0]}")
+    
+    # Contact email with validation loop
+    while True:
+        contact_email = input("Enter organisation Contact Email: ").strip()
+        errors, validated_email = validate_email(contact_email)
+        if not errors:
+            new_record['org_contact_email'] = validated_email
+            break
+        else:
+            print(f"Error: {errors[0]}")
+    
+    # Request received date (keep existing function)
     new_record['request_received_date'] = get_past_date_input("Enter Request Received Date (DD/MM/YYYY): ")
     
-    # Contract value
+    # Contract value (keep existing logic)
     while True:
         try:
             contract_value = input("Enter Contract Value (£): ").strip()
             new_record['contract_value'] = str(float(contract_value.replace('£', '').replace(',', '')))
             break
         except ValueError:
-            print("Invalid contract value. Please enter a number.")
+            print("Error: Invalid contract value. Please enter a number.")
     
-    # Data requirements
-    new_record['data_required_details'] = input("Enter Data Required Details: ").strip()
+    # Data details with validation loop
+    while True:
+        data_details = input("Enter Data Required Details: ").strip()
+        errors, validated_details = validate_data_details(data_details)
+        if not errors:
+            new_record['data_required_details'] = validated_details
+            break
+        else:
+            print(f"Error: {errors[0]}")
     
-    # Data delivery format selection
+    # Data delivery format selection (keep existing)
     print("\nData Delivery Format selection:")
     new_record['data_delivery_format'] = select_data_delivery_formats()
     
-    # Status - automatically set to Pre-Agreement for new requests
-    new_record['status'] = 'Pre-Agreement'
-    print("Status set to: Pre-Agreement")
+    # MDC Department Contact with validation loop
+    while True:
+        mdc_contact = input("Enter MDC Department Contact Name: ").strip()
+        errors, validated_contact = validate_mdc_department_contact(mdc_contact)
+        if not errors:
+            new_record['mdc_department_contact_name'] = validated_contact
+            break
+        else:
+            print(f"Error: {errors[0]}")
     
-    # Set defaults for Pre-Agreement status
-    new_record['pgsa_ref'] = ''
-    new_record['mdc_gis_contact_name'] = "Steven Noel"
-    new_record['mdc_gis_contact_email'] = "snoel@mansfield.gov.uk"
+    # MDC Email with validation loop
+    while True:
+        mdc_email = input("Enter MDC Contact Email: ").strip()
+        errors, validated_email = validate_mdc_email(mdc_email)
+        if not errors:
+            new_record['mdc_department_contact_email'] = validated_email
+            break
+        else:
+            print(f"Error: {errors[0]}")
     
-    # Department contact
-    new_record['mdc_department_contact_name'] = input("Enter MDC Department Contact Name: ").strip()
-    new_record['mdc_department_contact_email'] = input("Enter MDC Department Contact Email: ").strip()
-    
-    # Optional fields
+    # Optional notes
     new_record['notes'] = input("Enter Notes (optional): ").strip()
     
-    # SWD fields (empty for Pre-Agreement)
+    # Set system defaults
+    new_record['status'] = 'Pre-Agreement'
+    new_record['pgsa_ref'] = ''
+    new_record['mdc_gis_contact_name'] = get_default_gis_contact('Pre-Agreement')
+    new_record['mdc_gis_contact_email'] = "snoel@mansfield.gov.uk"
+    new_record['request_id'] = get_next_request_id(records)
+    new_record['last_updated_date'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     new_record['swd_file_name'] = ''
     new_record['swd_issue_date'] = ''
     new_record['mapping_data_issued'] = False
     
-    # Set system fields
-    new_record['request_id'] = get_next_request_id(records)
-    new_record['last_updated_date'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-
-    # Validate record
-    errors = validate_record_data(new_record)
-    if errors:
-        print("\nValidation errors found:")
-        for error in errors:
-            print(f"  - {error}")
-        return False
+    print("All fields completed successfully!")
     
     # Add to records
     records.append(new_record)
     print(f"\nRecord {new_record['request_id']} added successfully!")
     return True
+
+# Update record
 
 def update_record(records, record_id=None):
     """Update an existing record"""
@@ -781,11 +989,11 @@ def update_record(records, record_id=None):
     while True:
         print(f"\n=== Update Record {record_id} ===")
         print("What would you like to update?")
-        print("1. Organization Name")
+        print("1. Organisation Name")
         print("2. Status")
         print("3. PGSA Reference")
-        print("4. Organization Contact Name")
-        print("5. Organization Contact Email")
+        print("4. Organisation Contact Name")
+        print("5. Organisation Contact Email")
         print("6. Contract Value")
         print("7. Data Required Details")
         print("8. Data Delivery Format")
@@ -796,42 +1004,67 @@ def update_record(records, record_id=None):
         print("13. SWD Issue Date")
         print("14. Cancel update")
         
-        choice = input("Enter your choice (1-14): ").strip()
+        choice = input("\nEnter your choice: ").strip()
         
         if choice == '1':
-            new_value = format_organization_name(input("Enter new Organization Name: "))
-            if new_value:
-                record['org_name'] = new_value
-                print("Organization Name updated.")
-        
-        elif choice == '2':
-            print(f"Current status: {record.get('status', '')}")
-            print("Available statuses:")
-            for i, status in enumerate(VALID_STATUSES, 1):
-                print(f"{i}. {status}")
-            
+            # organisation Name
             while True:
-                new_status = input("Enter new status: ").strip()
-                if new_status in VALID_STATUSES:
-                    old_status = record.get('status', '')
-                    if validate_status_transition(old_status, new_status):
-                        record['status'] = new_status
-                        
-                        # Apply business rules for status change
-                        if new_status in ["Pre-Agreement", "Refused", "Cancelled"]:
-                            clear_pgsa = input("Clear PGSA reference for this status? (y/n): ").strip().lower()
-                            if clear_pgsa == 'y':
-                                record['pgsa_ref'] = ''
-                            record['mdc_gis_contact_name'] = "Steven Noel"
-                            record['mdc_gis_contact_email'] = "snoel@mansfield.gov.uk"
-                        
-                        print(f"Status updated to: {new_status}")
-                        break
-                    else:
-                        print(f"Cannot transition from {old_status} to {new_status}")
-                        break
+                new_name = input("Enter new organisation Name: ").strip()
+                errors, validated_name = validate_organisation_name(new_name)
+                if not errors:
+                    record['org_name'] = validated_name
+                    print("Organisation Name updated.")
+                    break
                 else:
-                    print("Invalid status. Please try again.")
+                    print(f"Error: {errors[0]}")
+
+        elif choice == '4':
+            # Contact Name
+            while True:
+                new_name = input("Enter new organisation Contact Name: ").strip()
+                errors, validated_name = validate_contact_name(new_name)
+                if not errors:
+                    record['org_contact_name'] = validated_name 
+                    print("Organisation Contact Name updated.")
+                    break
+                else:
+                    print(f"Error: {errors[0]}")
+
+        elif choice == '5':
+            # Contact Email
+            while True:
+                new_email = input("Enter new organisation Contact Email: ").strip()
+                errors, validated_email = validate_email(new_email)
+                if not errors:
+                    record['org_contact_email'] = validated_email
+                    print("Organisation Contact Email updated.")
+                    break
+                else:
+                    print(f"Error: {errors[0]}")
+        
+        elif choice == '6':
+            # Contract Value
+            while True:
+                try:
+                    new_value = input("Enter new Contract Value (£): ").strip()
+                    if new_value:
+                        record['contract_value'] = str(float(new_value.replace('£', '').replace(',', '')))
+                        print("Contract Value updated.")
+                    break
+                except ValueError:
+                    print("Error: Invalid contract value. Please enter a number.")
+        
+        elif choice == '7':
+            # Data Required Details
+            while True:
+                new_details = input("Enter new Data Required Details: ").strip()
+                errors, validated_details = validate_data_details(new_details)
+                if not errors:
+                    record['data_required_details'] = validated_details
+                    print("Data Required Details updated.")
+                    break
+                else:
+                    print(f"Error: {errors[0]}")
         
         elif choice == '8':
             # Update Data Delivery Format
@@ -839,7 +1072,6 @@ def update_record(records, record_id=None):
             new_formats = select_data_delivery_formats(current_formats)
             record['data_delivery_format'] = new_formats
             print("Data Delivery Format updated.")
-        
         
         elif choice == '9':
             # SWD File Name - with validation
@@ -852,6 +1084,35 @@ def update_record(records, record_id=None):
             new_filename = input("Enter new SWD File Name: ").strip()
             record['swd_file_name'] = new_filename
             print("SWD File Name updated.")
+        
+        elif choice == '10':
+            # MDC Department Contact
+            while True:
+                new_contact = input("Enter new MDC Department Contact Name: ").strip()
+                errors, validated_contact = validate_mdc_department_contact(new_contact)
+                if not errors:
+                    record['mdc_department_contact_name'] = validated_contact
+                    print("MDC Department Contact updated.")
+                    break
+                else:
+                    print(f"Error: {errors[0]}")
+            
+            # Also update email
+            while True:
+                new_email = input("Enter new MDC Department Contact Email: ").strip()
+                errors, validated_email = validate_mdc_email(new_email)
+                if not errors:
+                    record['mdc_department_contact_email'] = validated_email
+                    print("MDC Department Email updated.")
+                    break
+                else:
+                    print(f"Error: {errors[0]}")
+        
+        elif choice == '12':
+            # Notes
+            new_notes = input("Enter new Notes: ").strip()
+            record['notes'] = new_notes
+            print("Notes updated.")
         
         elif choice == '13':
             # SWD Issue Date - with validation
@@ -901,6 +1162,65 @@ def update_record(records, record_id=None):
     
     return True
 
+def cancel_record(records, record_id=None):
+    """Cancel a PGSA record by changing status to Cancelled"""
+    if record_id is None:
+        record_id = input("Enter Record ID to cancel: ").strip()
+    
+    record = find_record_by_id(records, record_id)
+    if not record:
+        print(f"Record with ID {record_id} not found.")
+        return False
+    
+    current_status = record.get('status', '')
+    
+    # Check if record can be cancelled
+    if current_status in ['Ended', 'Refused']:
+        print(f"Cannot cancel record. Current status is '{current_status}'.")
+        return False
+    
+    if current_status == 'Cancelled':
+        print("Record is already cancelled.")
+        return False
+    
+    # Show record details for confirmation
+    print(f"\n=== Cancel Record {record_id} ===")
+    print(f"Organisation: {record.get('org_name', '')}")
+    print(f"Current Status: {current_status}")
+    print(f"Contract Value: £{float(record.get('contract_value', 0)):,.2f}")
+    
+    # Confirm cancellation
+    confirm = input("\nAre you sure you want to cancel this record? (y/n): ").strip().lower()
+    
+    if confirm == 'y':
+        # Get cancellation reason
+        reason = input("Enter cancellation reason: ").strip()
+        
+        # Update record
+        record['status'] = 'Cancelled'
+        record['last_updated_date'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        
+        # Add cancellation note
+        current_notes = record.get('notes', '')
+        cancellation_note = f"CANCELLED: {reason} (Date: {datetime.now().strftime('%d/%m/%Y')})"
+        
+        if current_notes:
+            record['notes'] = f"{current_notes}\n{cancellation_note}"
+        else:
+            record['notes'] = cancellation_note
+        
+        # Clear PGSA reference if it exists (business rule)
+        if current_status == "In Progress":
+            record['pgsa_ref'] = ''
+            print("PGSA Reference cleared due to cancellation.")
+        
+        print(f"Record {record_id} has been cancelled successfully.")
+        print(f"Reason: {reason}")
+        return True
+    else:
+        print("Cancellation cancelled.")
+        return False
+
 def delete_record(records, record_id=None):
     """Delete a record"""
     if record_id is None:
@@ -914,7 +1234,7 @@ def delete_record(records, record_id=None):
     # Show record details
     print(f"\nRecord to delete:")
     print(f"ID: {record.get('request_id')}")
-    print(f"Organization: {record.get('org_name')}")
+    print(f"organisation: {record.get('org_name')}")
     print(f"Status: {record.get('status')}")
     
     confirm = input("\nAre you sure you want to delete this record? (y/n): ").strip().lower()
@@ -928,6 +1248,38 @@ def delete_record(records, record_id=None):
         print("Delete cancelled.")
     
     return False
+
+def refuse_pgsa_request(record):
+    """Handle refusing a PGSA request (Pre-Agreement to Refused)"""
+    print(f"\n=== Refuse PGSA Request ===")
+    print(f"Record ID: {record.get('request_id')}")
+    print(f"Organization: {record.get('org_name')}")
+    
+    confirm = input("Are you sure you want to refuse this PGSA request? (y/n): ").strip().lower()
+    
+    if confirm == 'y':
+        # Get refusal reason
+        reason = input("Enter refusal reason: ").strip()
+        
+        # Update record
+        record['status'] = 'Refused'
+        record['last_updated_date'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        
+        # Add refusal note
+        current_notes = record.get('notes', '')
+        refusal_note = f"REFUSED: {reason} (Date: {datetime.now().strftime('%d/%m/%Y')})"
+        
+        if current_notes:
+            record['notes'] = f"{current_notes}\n{refusal_note}"
+        else:
+            record['notes'] = refusal_note
+        
+        print(f"PGSA request refused successfully.")
+        print(f"Reason: {reason}")
+        return True
+    else:
+        print("Refusal cancelled.")
+        return False
 
 def approve_pgsa_requests_menu(records):
     """Show all Pre-Agreement records and allow approval"""
@@ -996,10 +1348,10 @@ def approve_pgsa_requests_menu(records):
             print("Invalid choice. Please enter 1 or 2.")
 
 def end_pgsa_agreement(record):
-    """Handle ending a PGSA agreement (Live → Ended)"""
+    """Handle ending a PGSA agreement (Live to Ended)"""
     print(f"\n=== End PGSA Agreement ===")
     print(f"Record ID: {record.get('request_id')}")
-    print(f"Organization: {record.get('org_name')}")
+    print(f"organisation: {record.get('org_name')}")
     
     confirm = input("Are you sure you want to end this PGSA agreement? (y/n): ").strip().lower()
     
@@ -1007,31 +1359,13 @@ def end_pgsa_agreement(record):
         record['status'] = 'Ended'
         record['last_updated_date'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         
-        print("✓ PGSA Agreement ended successfully!")
+        print("PGSA Agreement ended successfully!")
         print("Status changed to: Ended")
         return True
     else:
         print("Operation cancelled.")
         return False
 
-def cancel_pgsa_agreement(record):
-    """Handle cancelling a PGSA agreement (Live → Cancelled)"""
-    print(f"\n=== Cancel PGSA Agreement ===")
-    print(f"Record ID: {record.get('request_id')}")
-    print(f"Organization: {record.get('org_name')}")
-    
-    confirm = input("Are you sure you want to cancel this PGSA agreement? (y/n): ").strip().lower()
-    
-    if confirm == 'y':
-        record['status'] = 'Cancelled'
-        record['last_updated_date'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-        
-        print("✓ PGSA Agreement cancelled successfully!")
-        print("Status changed to: Cancelled")
-        return True
-    else:
-        print("Operation cancelled.")
-        return False
 
 # =============================================================================
 # MENU FUNCTIONS (Navigation and menu systems)
@@ -1041,7 +1375,7 @@ def search_menu(records):
     """Search records menu"""
     while True:
         print("\n=== Search Records ===")
-        print("1. Search by Organization Name")
+        print("1. Search by Organisation Name")
         print("2. Search by Status")
         print("3. Search by PGSA Reference")
         print("4. Search by Date Range")
@@ -1052,7 +1386,7 @@ def search_menu(records):
         results = []
         
         if choice == '1':
-            results = search_records_by_organization(records)
+            results = search_records_by_organisation(records)
         elif choice == '2':
             results = search_records_by_status(records)
         elif choice == '3':
@@ -1105,6 +1439,24 @@ def search_menu(records):
                 else:
                     print("Invalid choice. Please enter 1 or 2.")
 
+def view_single_record_menu(records, admin_mode=False):
+    """Menu to select and view a single record"""
+    record_id = input("Enter Record ID to view: ").strip()
+    
+    if not record_id.isdigit():
+        print("Please enter a valid numeric Record ID.")
+        return False
+    
+    record = find_record_by_id(records, record_id)
+    if not record:
+        print(f"Record with ID {record_id} not found.")
+        return False
+    
+    # Display the record and show status menu
+    view_record_with_status_menu(records, record_id, admin_mode)
+    
+    return True
+
 def view_record_with_status_menu(records, record_id, admin_mode=False):
     """View record with status-appropriate menu options"""
     record = find_record_by_id(records, record_id)
@@ -1124,32 +1476,46 @@ def view_record_with_status_menu(records, record_id, admin_mode=False):
     # Admin mode - show status-appropriate menu
     while True:
         options = display_status_menu(status, admin_mode)
-        
-        # Get admin choice
         choice = input("Enter your choice: ").strip().lower()
         
         if choice == 'q':
-            return True  # This should exit the while loop and return to the previous menu
+            return True
             
-                # Handle status-specific actions
-        if status == "In Progress":
+        # Handle status-specific actions
+        if status == "Pre-Agreement":
+            if choice == '1':
+                # Approve PGSA
+                if approve_pgsa_agreement(record, records):
+                    status = record.get('status')
+                    display_single_record(record)
+            elif choice == '2':
+                # Update Record
+                if update_record_for_status(record, status):
+                    display_single_record(record)
+            elif choice == '3':
+                # Refuse PGSA Request
+                if refuse_pgsa_request(record):
+                    status = record.get('status')
+                    display_single_record(record)
+            elif choice == '4':
+                # Cancel PGSA Request
+                if cancel_record(records, record.get('request_id')):
+                    status = record.get('status')
+                    display_single_record(record)
+        
+        elif status == "In Progress":
             if choice == '1':
                 # Issue mapping data
                 if issue_mapping_data(record):
-                    print("Mapping data issued successfully!")
-                    status = record.get('status')  # Update local status variable to 'Live'
+                    status = record.get('status')
                     display_single_record(record)
             elif choice == '2':
+                # Update Record
                 if update_record_for_status(record, status):
-                    print("Record updated successfully!")
                     display_single_record(record)
             elif choice == '3':
-                # Mark as Live (manual status change)
-                confirm = input("Mark record as Live without issuing mapping data? (y/n): ").strip().lower()
-                if confirm == 'y':
-                    record['status'] = 'Live'
-                    record['last_updated_date'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-                    print("Status updated to Live.")
+                # Cancel PGSA Agreement
+                if cancel_record(records, record.get('request_id')):
                     status = record.get('status')
                     display_single_record(record)
         
@@ -1157,58 +1523,17 @@ def view_record_with_status_menu(records, record_id, admin_mode=False):
             if choice == '1':
                 # End PGSA Agreement
                 if end_pgsa_agreement(record):
-                    status = record.get('status')  # Update local status variable to 'Ended'
+                    status = record.get('status')
                     display_single_record(record)
             elif choice == '2':
                 # Update Record
                 if update_record_for_status(record, status):
-                    print("Record updated successfully!")
                     display_single_record(record)
-            elif choice == '3':
-                # Cancel PGSA Agreement
-                if cancel_pgsa_agreement(record):
-                    status = record.get('status')  # Update local status variable to 'Cancelled'
-                    display_single_record(record)
-        
-        elif status == "Pre-Agreement":
-            if choice == '1':
-                if approve_pgsa_agreement(record, records):
-                    print("PGSA Agreement approved successfully!")
-                    status = record.get('status')
-                    display_single_record(record)
-            elif choice == '2':
-                if update_record_for_status(record, status):
-                    print("Record updated successfully!")
-                    display_single_record(record)
-        
+            # NO OPTION '3' - Cancel is not available for Live records
+                
         else:
             print("Invalid choice. Please try again.")
                 
-
-def view_single_record_menu(records, admin_mode=False):
-    """View single record menu"""
-    while True:
-        record_id = input("Enter the Record ID to view (or 'q' to return): ").strip()
-        
-        if record_id.lower() == 'q':
-            break
-        
-        if not record_id.isdigit():
-            print("Please enter a valid numeric Record ID.")
-            continue
-        
-        # Use the new status-driven menu
-        view_record_with_status_menu(records, record_id, admin_mode)
-        
-        # In admin mode, break after viewing one record
-        if admin_mode:
-            break 
-        
-        # In non-admin mode, ask if they want to view another
-        if not admin_mode:
-            view_another = input("View another record? (y/n): ").strip().lower()
-            if view_another != 'y':
-                break
 
 def admin_menu(records):
     """Admin mode menu"""
@@ -1218,7 +1543,7 @@ def admin_menu(records):
         
         print("\nAdmin Menu:")
         print("1. Approve PGSA Request")
-        print("2. View/Update/Delete Record")
+        print("2. View/Update/Cancel/Delete Record")
         print("3. Add New PGSA Request")
         print("4. Search Records")
         print("5. Save Records")
@@ -1269,6 +1594,7 @@ def main_menu():
             # Enter admin mode
             password = input("Enter admin password: ").strip()
             if password == "admin123":  # Simple password check
+                print("Access granted. Entering Admin Mode...")
                 if admin_menu(records):  # If True, exit system
                     break
                 # If False, return to main menu
